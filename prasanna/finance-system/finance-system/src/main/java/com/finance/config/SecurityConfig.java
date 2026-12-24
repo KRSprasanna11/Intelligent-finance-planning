@@ -3,12 +3,14 @@ package com.finance.config;
 
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
+
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
@@ -25,113 +27,105 @@ public class SecurityConfig {
     public SecurityConfig(
             JwtAuthFilter jwtAuthFilter,
             ApplicationConfig applicationConfig) {
+
         this.jwtAuthFilter = jwtAuthFilter;
         this.applicationConfig = applicationConfig;
     }
-
-    // ==========================================
-    // SECURITY FILTER CHAIN
-    // ==========================================
 
     @Bean
     public SecurityFilterChain securityFilterChain(
             HttpSecurity http) throws Exception {
 
         http
-            .csrf(AbstractHttpConfigurer::disable)
+                .csrf(AbstractHttpConfigurer::disable)
 
-            .cors(cors -> cors.configurationSource(
-                    corsConfigurationSource()))
+                .cors(cors -> cors.configurationSource(
+                        corsConfigurationSource()))
 
-            .authorizeHttpRequests(auth -> auth
+                .authorizeHttpRequests(auth -> auth
 
-                // Public health endpoints
-                .requestMatchers(
-                    "/",
-                    "/api/health"
-                ).permitAll()
+                        // Public endpoints
+                        .requestMatchers(
+                                "/",
+                                "/api/health",
+                                "/api/register",
+                                "/api/login",
+                                "/api/test"
+                        ).permitAll()
 
-                // Public authentication endpoints
-                .requestMatchers(
-                    "/api/register",
-                    "/api/login",
-                    "/api/test"
-                ).permitAll()
+                        // OPTIONS preflight requests
+                        .requestMatchers(
+                                org.springframework.http.HttpMethod.OPTIONS,
+                                "/**"
+                        ).permitAll()
 
-                // All other API endpoints require authentication
-                .anyRequest().authenticated()
-            )
+                        // All other APIs require authentication
+                        .anyRequest().authenticated()
+                )
 
-            .sessionManagement(session -> session
-                .sessionCreationPolicy(
-                    SessionCreationPolicy.STATELESS)
-            )
+                .sessionManagement(session -> session
+                        .sessionCreationPolicy(
+                                SessionCreationPolicy.STATELESS)
+                )
 
-            .authenticationProvider(
-                applicationConfig.authenticationProvider()
-            )
+                .authenticationProvider(
+                        applicationConfig.authenticationProvider()
+                )
 
-            .addFilterBefore(
-                jwtAuthFilter,
-                UsernamePasswordAuthenticationFilter.class
-            );
+                .addFilterBefore(
+                        jwtAuthFilter,
+                        UsernamePasswordAuthenticationFilter.class
+                );
 
         return http.build();
     }
-
-    // ==========================================
-    // CORS CONFIGURATION
-    // ==========================================
 
     @Bean
     public CorsConfigurationSource corsConfigurationSource() {
 
         CorsConfiguration config = new CorsConfiguration();
 
-        // Allowed frontend origins
+        // Deployed Vercel frontend + local development
         config.setAllowedOrigins(Arrays.asList(
-            "http://localhost:3000",
-            "http://localhost:5173",
-            "http://127.0.0.1:3000",
-            "http://127.0.0.1:5173",
-            "https://frontend-five-tawny-76.vercel.app"
+                "https://frontend-five-tawny-76.vercel.app",
+                "http://localhost:3000",
+                "http://localhost:5173",
+                "http://127.0.0.1:3000",
+                "http://127.0.0.1:5173"
         ));
 
-        // Allowed HTTP methods
         config.setAllowedMethods(Arrays.asList(
-            "GET",
-            "POST",
-            "PUT",
-            "DELETE",
-            "OPTIONS",
-            "PATCH",
-            "HEAD"
+                "GET",
+                "POST",
+                "PUT",
+                "DELETE",
+                "OPTIONS",
+                "PATCH",
+                "HEAD"
         ));
 
-        // Allowed request headers
         config.setAllowedHeaders(Arrays.asList(
-            "Authorization",
-            "Content-Type",
-            "Accept",
-            "Origin",
-            "Angel-Token",
-            "angel-token",
-            "X-Requested-With",
-            "Cache-Control",
-            "Pragma"
+                "Authorization",
+                "Content-Type",
+                "Accept",
+                "Origin",
+                "Angel-Token",
+                "angel-token",
+                "X-Requested-With",
+                "Cache-Control",
+                "Pragma"
         ));
 
-        // Exposed response headers
         config.setExposedHeaders(Arrays.asList(
-            "Authorization",
-            "Angel-Token"
+                "Authorization",
+                "Angel-Token"
         ));
 
         config.setAllowCredentials(true);
         config.setMaxAge(3600L);
 
         UrlBasedCorsConfigurationSource source =
-            new UrlBasedCorsConfigurationSource();
+                new UrlBasedCorsConfigurationSource();
 
         source.registerCorsConfiguration("/**", config);
 
