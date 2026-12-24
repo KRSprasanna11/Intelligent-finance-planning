@@ -1,10 +1,13 @@
+
 package com.finance.config;
 
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+
 import lombok.RequiredArgsConstructor;
+
 import org.springframework.lang.NonNull;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -23,6 +26,28 @@ public class JwtAuthFilter extends OncePerRequestFilter {
     private final JwtUtil jwtUtil;
     private final UserDetailsService userDetailsService;
 
+    // ==========================================
+    // SKIP JWT FILTER FOR PUBLIC ENDPOINTS
+    // ==========================================
+
+    @Override
+    protected boolean shouldNotFilter(
+            @NonNull HttpServletRequest request) {
+
+        String path = request.getServletPath();
+
+        return path.equals("/")
+                || path.equals("/api/health")
+                || path.equals("/api/register")
+                || path.equals("/api/login")
+                || path.equals("/api/test")
+                || request.getMethod().equals("OPTIONS");
+    }
+
+    // ==========================================
+    // JWT AUTHENTICATION FILTER
+    // ==========================================
+
     @Override
     protected void doFilterInternal(
             @NonNull HttpServletRequest request,
@@ -30,66 +55,58 @@ public class JwtAuthFilter extends OncePerRequestFilter {
             @NonNull FilterChain filterChain)
             throws ServletException, IOException {
 
-        // ==========================================
-        // STEP 1: Extract Authorization Header
-        // ==========================================
-        final String authHeader = request.getHeader("Authorization");
-        final String jwt;
-        final String userEmail;
+        final String authHeader =
+                request.getHeader("Authorization");
 
-        // If no Authorization header or not Bearer token, skip filter
-        if (authHeader == null || !authHeader.startsWith("Bearer ")) {
+        // No Bearer token: continue to Spring Security
+        if (authHeader == null
+                || !authHeader.startsWith("Bearer ")) {
+
             filterChain.doFilter(request, response);
             return;
         }
 
-        // ==========================================
-        // STEP 2: Extract JWT Token
-        // ==========================================
-        jwt = authHeader.substring(7);
+        final String jwt = authHeader.substring(7);
 
-        // ==========================================
-        // STEP 3: Extract Username from Token
-        // ==========================================
         try {
-            userEmail = jwtUtil.extractUsername(jwt);
-        } catch (Exception e) {
-            filterChain.doFilter(request, response);
-            return;
-        }
 
-        // ==========================================
-        // STEP 4: Validate Token and Set Authentication
-        // ==========================================
-        if (userEmail != null &&
-                SecurityContextHolder.getContext().getAuthentication() == null) {
+            String userEmail =
+                    jwtUtil.extractUsername(jwt);
 
-            UserDetails userDetails =
-                    this.userDetailsService.loadUserByUsername(userEmail);
+            if (userEmail != null
+                    && SecurityContextHolder.getContext()
+                    .getAuthentication() == null) {
 
-            if (jwtUtil.isTokenValid(jwt, userDetails)) {
+                UserDetails userDetails =
+                        userDetailsService.loadUserByUsername(
+                                userEmail);
 
-                UsernamePasswordAuthenticationToken authToken =
-                        new UsernamePasswordAuthenticationToken(
-                                userDetails,
-                                null,
-                                userDetails.getAuthorities()
-                        );
+                if (jwtUtil.isTokenValid(jwt, userDetails)) {
 
-                authToken.setDetails(
-                        new WebAuthenticationDetailsSource()
-                                .buildDetails(request)
-                );
+                    UsernamePasswordAuthenticationToken authToken =
+                            new UsernamePasswordAuthenticationToken(
+                                    userDetails,
+                                    null,
+                                    userDetails.getAuthorities()
+                            );
 
-                // Set authentication in Security Context
-                SecurityContextHolder.getContext()
-                        .setAuthentication(authToken);
+                    authToken.setDetails(
+                            new WebAuthenticationDetailsSource()
+                                    .buildDetails(request)
+                    );
+
+                    SecurityContextHolder.getContext()
+                            .setAuthentication(authToken);
+                }
             }
+
+        } catch (Exception e) {
+
+            // Clear invalid authentication
+            SecurityContextHolder.clearContext();
+
         }
 
-        // ==========================================
-        // STEP 5: Continue Filter Chain
-        // ==========================================
         filterChain.doFilter(request, response);
     }
 }
