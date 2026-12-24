@@ -26,27 +26,20 @@ public class JwtAuthFilter extends OncePerRequestFilter {
     private final JwtUtil jwtUtil;
     private final UserDetailsService userDetailsService;
 
-    // ==========================================
-    // SKIP JWT FILTER FOR PUBLIC ENDPOINTS
-    // ==========================================
-
+    // Skip JWT validation for public endpoints
     @Override
     protected boolean shouldNotFilter(
-            @NonNull HttpServletRequest request) {
+            HttpServletRequest request) {
 
         String path = request.getServletPath();
 
         return path.equals("/")
                 || path.equals("/api/health")
-                || path.equals("/api/register")
                 || path.equals("/api/login")
+                || path.equals("/api/register")
                 || path.equals("/api/test")
-                || request.getMethod().equals("OPTIONS");
+                || path.startsWith("/api/angelone/");
     }
-
-    // ==========================================
-    // JWT AUTHENTICATION FILTER
-    // ==========================================
 
     @Override
     protected void doFilterInternal(
@@ -58,9 +51,8 @@ public class JwtAuthFilter extends OncePerRequestFilter {
         final String authHeader =
                 request.getHeader("Authorization");
 
-        // No Bearer token: continue to Spring Security
-        if (authHeader == null
-                || !authHeader.startsWith("Bearer ")) {
+        if (authHeader == null ||
+                !authHeader.startsWith("Bearer ")) {
 
             filterChain.doFilter(request, response);
             return;
@@ -69,17 +61,14 @@ public class JwtAuthFilter extends OncePerRequestFilter {
         final String jwt = authHeader.substring(7);
 
         try {
+            String userEmail = jwtUtil.extractUsername(jwt);
 
-            String userEmail =
-                    jwtUtil.extractUsername(jwt);
-
-            if (userEmail != null
-                    && SecurityContextHolder.getContext()
-                    .getAuthentication() == null) {
+            if (userEmail != null &&
+                    SecurityContextHolder.getContext()
+                            .getAuthentication() == null) {
 
                 UserDetails userDetails =
-                        userDetailsService.loadUserByUsername(
-                                userEmail);
+                        userDetailsService.loadUserByUsername(userEmail);
 
                 if (jwtUtil.isTokenValid(jwt, userDetails)) {
 
@@ -101,10 +90,12 @@ public class JwtAuthFilter extends OncePerRequestFilter {
             }
 
         } catch (Exception e) {
-
-            // Clear invalid authentication
             SecurityContextHolder.clearContext();
-
+            response.sendError(
+                    HttpServletResponse.SC_UNAUTHORIZED,
+                    "Invalid or expired authentication token"
+            );
+            return;
         }
 
         filterChain.doFilter(request, response);
