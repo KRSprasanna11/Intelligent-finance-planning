@@ -1,16 +1,21 @@
+
 // ==========================================
 // Axios Base Configuration
 // Intelligent Financial Planning System
+// Production Deployment Configuration
 // ==========================================
 
 import axios from 'axios';
 
 // ==========================================
-// BASE URLs
+// BASE URLs - DEPLOYED SERVICES
 // ==========================================
 
-const SPRING_BOOT_URL = 'http://localhost:8080';
-const FLASK_ML_URL = 'http://localhost:5000';
+const SPRING_BOOT_URL =
+    'https://finance-backend-98y5.onrender.com';
+
+const FLASK_ML_URL =
+    'https://finance-ml-service-ukjl.onrender.com';
 
 // ==========================================
 // SPRING BOOT API INSTANCE
@@ -44,10 +49,12 @@ export const mlApi = axios.create({
 api.interceptors.request.use(
     (config) => {
         const token = localStorage.getItem('token');
+
         if (token) {
             config.headers.Authorization =
                 `Bearer ${token}`;
         }
+
         return config;
     },
     (error) => {
@@ -58,13 +65,6 @@ api.interceptors.request.use(
 // ==========================================
 // RESPONSE INTERCEPTOR
 // Handle token expiry and errors globally
-//
-// FIX: Angel One endpoints return 401 when
-// the Angel One JWT expires — this should
-// NOT redirect to /login (that's an app-level
-// session, not the user's FinPlan session).
-// Only redirect on 401 from non-Angel-One
-// routes, i.e. when the app's own JWT expired.
 // ==========================================
 
 api.interceptors.response.use(
@@ -75,23 +75,17 @@ api.interceptors.response.use(
         const url = error.config?.url || '';
         const status = error.response?.status;
 
-        // ✅ FIX: Only redirect to /login if
-        // the 401 is from the app's own auth
-        // routes — NOT from Angel One routes.
-        // Angel One 401s are handled in
-        // DematPortfolioPage via handleTokenExpired()
+        // Handle unauthorized requests
         if (status === 401) {
             const isAngelOneRoute =
                 url.includes('/api/angelone/');
 
             if (!isAngelOneRoute) {
-                // App session expired — logout
                 localStorage.removeItem('token');
                 localStorage.removeItem('user');
+
                 window.location.href = '/login';
             }
-            // Angel One 401 — let the calling
-            // code handle it (returns requiresLogin)
         }
 
         // Server error
@@ -105,7 +99,7 @@ api.interceptors.response.use(
         // Network error
         if (!error.response) {
             console.error(
-                'Network error — is Spring Boot running?'
+                'Network error — check deployed backend availability.'
             );
         }
 
@@ -120,6 +114,7 @@ api.interceptors.response.use(
 export const setAuthToken = (token) => {
     if (token) {
         localStorage.setItem('token', token);
+
         api.defaults.headers.common[
             'Authorization'
         ] = `Bearer ${token}`;
@@ -129,12 +124,16 @@ export const setAuthToken = (token) => {
 export const removeAuthToken = () => {
     localStorage.removeItem('token');
     localStorage.removeItem('user');
-    delete api.defaults.headers.common['Authorization'];
+
+    delete api.defaults.headers.common[
+        'Authorization'
+    ];
 };
 
 export const getStoredUser = () => {
     try {
         const user = localStorage.getItem('user');
+
         return user ? JSON.parse(user) : null;
     } catch {
         return null;
@@ -143,11 +142,17 @@ export const getStoredUser = () => {
 
 export const setStoredUser = (user) => {
     localStorage.setItem(
-        'user', JSON.stringify(user));
+        'user',
+        JSON.stringify(user)
+    );
 };
 
 export const isAuthenticated = () => {
     return !!localStorage.getItem('token');
 };
+
+// ==========================================
+// EXPORT API INSTANCE
+// ==========================================
 
 export default api;
