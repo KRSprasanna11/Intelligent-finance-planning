@@ -1,31 +1,19 @@
+
 package com.finance.config;
 
-import lombok.RequiredArgsConstructor;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.security.authentication
-        .AuthenticationProvider;
-import org.springframework.security.config.annotation
-        .web.builders.HttpSecurity;
-import org.springframework.security.config.annotation
-        .web.configuration.EnableWebSecurity;
-import org.springframework.security.config.annotation
-        .web.configurers.AbstractHttpConfigurer;
-import org.springframework.security.config.http
-        .SessionCreationPolicy;
-import org.springframework.security.web
-        .SecurityFilterChain;
-import org.springframework.security.web.authentication
-        .UsernamePasswordAuthenticationFilter;
-import org.springframework.web.cors
-        .CorsConfiguration;
-import org.springframework.web.cors
-        .CorsConfigurationSource;
-import org.springframework.web.cors
-        .UrlBasedCorsConfigurationSource;
+import org.springframework.security.config.annotation.web.builders.HttpSecurity;
+import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
+import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
+import org.springframework.security.config.http.SessionCreationPolicy;
+import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
+import org.springframework.web.cors.CorsConfiguration;
+import org.springframework.web.cors.CorsConfigurationSource;
+import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 
 import java.util.Arrays;
-import java.util.List;
 
 @Configuration
 @EnableWebSecurity
@@ -41,76 +29,71 @@ public class SecurityConfig {
         this.applicationConfig = applicationConfig;
     }
 
-    // ==========================================
     // SECURITY FILTER CHAIN
-    // ==========================================
-
     @Bean
     public SecurityFilterChain securityFilterChain(
             HttpSecurity http) throws Exception {
 
         http
                 .csrf(AbstractHttpConfigurer::disable)
+
                 .cors(cors -> cors
-                        .configurationSource(
-                                corsConfigurationSource()))
+                        .configurationSource(corsConfigurationSource()))
+
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers(
-                                // Auth endpoints
+                                // Public authentication endpoints
                                 "/api/register",
                                 "/api/login",
                                 "/api/test",
+
                                 // Angel One endpoints
-                                // (public — user provides
-                                //  their own credentials)
                                 "/api/angelone/**",
-                                // Investment endpoints
+
+                                // Other endpoints
                                 "/api/investments/**",
-                                // Financial rules endpoints
                                 "/api/rules/**",
                                 "/api/notifications/**",
-                                // OPTIONS preflight
                                 "/api/savings/**"
-                                "/api/**"
-
                         ).permitAll()
+
+                        // All other endpoints require authentication
                         .anyRequest().authenticated()
                 )
+
                 .sessionManagement(session -> session
                         .sessionCreationPolicy(
                                 SessionCreationPolicy.STATELESS)
                 )
+
                 .authenticationProvider(
-                        applicationConfig
-                                .authenticationProvider())
+                        applicationConfig.authenticationProvider())
+
                 .addFilterBefore(
                         jwtAuthFilter,
-                        UsernamePasswordAuthenticationFilter
-                                .class);
+                        UsernamePasswordAuthenticationFilter.class
+                );
 
         return http.build();
     }
 
-    // ==========================================
     // CORS CONFIGURATION
-    // ==========================================
-
     @Bean
-    public CorsConfigurationSource
-    corsConfigurationSource() {
+    public CorsConfigurationSource corsConfigurationSource() {
 
-        CorsConfiguration config =
-                new CorsConfiguration();
+        CorsConfiguration config = new CorsConfiguration();
 
-        // ── Allowed Origins ────────────────
+        // Allowed frontend origins
         config.setAllowedOrigins(Arrays.asList(
                 "http://localhost:3000",
                 "http://localhost:5173",
                 "http://127.0.0.1:3000",
                 "http://127.0.0.1:5173"
+
+                // Add your deployed frontend URL here
         ));
 
-        // ── Allowed Methods ────────────────
+        // Allowed HTTP methods
         config.setAllowedMethods(Arrays.asList(
                 "GET",
                 "POST",
@@ -121,8 +104,7 @@ public class SecurityConfig {
                 "HEAD"
         ));
 
-        // ── Allowed Headers ────────────────
-        // ✅ Angel-Token added for demat page
+        // Allowed request headers
         config.setAllowedHeaders(Arrays.asList(
                 "Authorization",
                 "Content-Type",
@@ -139,7 +121,7 @@ public class SecurityConfig {
                 "Pragma"
         ));
 
-        // ── Exposed Headers ────────────────
+        // Exposed response headers
         config.setExposedHeaders(Arrays.asList(
                 "Authorization",
                 "Angel-Token",
@@ -147,15 +129,14 @@ public class SecurityConfig {
                 "Access-Control-Allow-Credentials"
         ));
 
-        // ── Credentials & Cache ────────────
         config.setAllowCredentials(true);
         config.setMaxAge(3600L);
 
-        // ── Apply to all paths ─────────────
         UrlBasedCorsConfigurationSource source =
                 new UrlBasedCorsConfigurationSource();
-        source.registerCorsConfiguration(
-                "/**", config);
+
+        source.registerCorsConfiguration("/**", config);
+
         return source;
     }
 }
