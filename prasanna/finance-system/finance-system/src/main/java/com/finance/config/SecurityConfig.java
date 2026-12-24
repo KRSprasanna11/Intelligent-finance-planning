@@ -29,55 +29,60 @@ public class SecurityConfig {
         this.applicationConfig = applicationConfig;
     }
 
+    // ==========================================
     // SECURITY FILTER CHAIN
+    // ==========================================
+
     @Bean
     public SecurityFilterChain securityFilterChain(
             HttpSecurity http) throws Exception {
 
         http
-                .csrf(AbstractHttpConfigurer::disable)
+            .csrf(AbstractHttpConfigurer::disable)
 
-                .cors(cors -> cors
-                        .configurationSource(corsConfigurationSource()))
+            .cors(cors -> cors.configurationSource(
+                    corsConfigurationSource()))
 
-                .authorizeHttpRequests(auth -> auth
-                        .requestMatchers(
-                                // Public authentication endpoints
-                                "/api/register",
-                                "/api/login",
-                                "/api/test",
+            .authorizeHttpRequests(auth -> auth
 
-                                // Angel One endpoints
-                                "/api/angelone/**",
+                // Public health endpoints
+                .requestMatchers(
+                    "/",
+                    "/api/health"
+                ).permitAll()
 
-                                // Other endpoints
-                                "/api/investments/**",
-                                "/api/rules/**",
-                                "/api/notifications/**",
-                                "/api/savings/**"
-                        ).permitAll()
+                // Public authentication endpoints
+                .requestMatchers(
+                    "/api/register",
+                    "/api/login",
+                    "/api/test"
+                ).permitAll()
 
-                        // All other endpoints require authentication
-                        .anyRequest().authenticated()
-                )
+                // All other API endpoints require authentication
+                .anyRequest().authenticated()
+            )
 
-                .sessionManagement(session -> session
-                        .sessionCreationPolicy(
-                                SessionCreationPolicy.STATELESS)
-                )
+            .sessionManagement(session -> session
+                .sessionCreationPolicy(
+                    SessionCreationPolicy.STATELESS)
+            )
 
-                .authenticationProvider(
-                        applicationConfig.authenticationProvider())
+            .authenticationProvider(
+                applicationConfig.authenticationProvider()
+            )
 
-                .addFilterBefore(
-                        jwtAuthFilter,
-                        UsernamePasswordAuthenticationFilter.class
-                );
+            .addFilterBefore(
+                jwtAuthFilter,
+                UsernamePasswordAuthenticationFilter.class
+            );
 
         return http.build();
     }
 
+    // ==========================================
     // CORS CONFIGURATION
+    // ==========================================
+
     @Bean
     public CorsConfigurationSource corsConfigurationSource() {
 
@@ -85,55 +90,48 @@ public class SecurityConfig {
 
         // Allowed frontend origins
         config.setAllowedOrigins(Arrays.asList(
-                "http://localhost:3000",
-                "http://localhost:5173",
-                "http://127.0.0.1:3000",
-                "http://127.0.0.1:5173"
-
-                // Add your deployed frontend URL here
+            "http://localhost:3000",
+            "http://localhost:5173",
+            "http://127.0.0.1:3000",
+            "http://127.0.0.1:5173",
+            "https://frontend-five-tawny-76.vercel.app"
         ));
 
         // Allowed HTTP methods
         config.setAllowedMethods(Arrays.asList(
-                "GET",
-                "POST",
-                "PUT",
-                "DELETE",
-                "OPTIONS",
-                "PATCH",
-                "HEAD"
+            "GET",
+            "POST",
+            "PUT",
+            "DELETE",
+            "OPTIONS",
+            "PATCH",
+            "HEAD"
         ));
 
         // Allowed request headers
         config.setAllowedHeaders(Arrays.asList(
-                "Authorization",
-                "Content-Type",
-                "Accept",
-                "Origin",
-                "Angel-Token",
-                "angel-token",
-                "X-Requested-With",
-                "Access-Control-Allow-Origin",
-                "Access-Control-Allow-Headers",
-                "Access-Control-Request-Method",
-                "Access-Control-Request-Headers",
-                "Cache-Control",
-                "Pragma"
+            "Authorization",
+            "Content-Type",
+            "Accept",
+            "Origin",
+            "Angel-Token",
+            "angel-token",
+            "X-Requested-With",
+            "Cache-Control",
+            "Pragma"
         ));
 
         // Exposed response headers
         config.setExposedHeaders(Arrays.asList(
-                "Authorization",
-                "Angel-Token",
-                "Access-Control-Allow-Origin",
-                "Access-Control-Allow-Credentials"
+            "Authorization",
+            "Angel-Token"
         ));
 
         config.setAllowCredentials(true);
         config.setMaxAge(3600L);
 
         UrlBasedCorsConfigurationSource source =
-                new UrlBasedCorsConfigurationSource();
+            new UrlBasedCorsConfigurationSource();
 
         source.registerCorsConfiguration("/**", config);
 
